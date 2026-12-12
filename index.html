@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Room - Neon Teenager Style</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #0a0a1a; font-family: 'Segoe UI', sans-serif; }
+        
+        .ui-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            width: 280px;
+            background: rgba(20, 20, 35, 0.85);
+            backdrop-filter: blur(10px);
+            padding: 20px;
+            border-radius: 12px;
+            color: white;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        h2 {
+            margin: 0 0 15px 0;
+            font-size: 18px;
+            color: #4ecca3;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            padding-bottom: 10px;
+        }
+
+        .control-group { margin-bottom: 20px; }
+
+        .label-title {
+            font-size: 12px;
+            color: #aaa;
+            margin-bottom: 10px;
+            display: block;
+            text-transform: uppercase;
+        }
+
+        .toggle-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .toggle-label {
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 40px;
+            height: 22px;
+        }
+
+        .switch input { opacity: 0; width: 0; height: 0; }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #444;
+            transition: .4s;
+            border-radius: 22px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 16px;
+            width: 16px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider { background-color: #4ecca3; }
+        input:checked + .slider:before { transform: translateX(18px); }
+
+        .btn-reset {
+            width: 100%;
+            padding: 10px;
+            background: transparent;
+            border: 1px solid #4ecca3;
+            color: #4ecca3;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            font-size: 12px;
+        }
+
+        .btn-reset:hover {
+            background: #4ecca3;
+            color: #1a1a2e;
+        }
+
+        .hint {
+            margin-top: 15px;
+            font-size: 11px;
+            color: #666;
+            line-height: 1.4;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="ui-panel">
+        <h2>Room Controls</h2>
+
+        <div class="control-group">
+            <span class="label-title">Wall Visibility Toggles</span>
+            
+            <div class="toggle-row">
+                <span class="toggle-label">Front Wall</span>
+                <label class="switch">
+                    <input type="checkbox" id="toggle-front" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <div class="toggle-row">
+                <span class="toggle-label">Back Wall</span>
+                <label class="switch">
+                    <input type="checkbox" id="toggle-back" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <div class="toggle-row">
+                <span class="toggle-label">Left Wall</span>
+                <label class="switch">
+                    <input type="checkbox" id="toggle-left" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <div class="toggle-row">
+                <span class="toggle-label">Right Wall</span>
+                <label class="switch">
+                    <input type="checkbox" id="toggle-right" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <span class="label-title">Surface Toggles</span>
+            <div class="toggle-row">
+                <span class="toggle-label">Floor</span>
+                <label class="switch">
+                    <input type="checkbox" id="toggle-floor" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+
+        <button class="btn-reset" id="btn-reset">Reset Camera</button>
+
+        <div class="hint">
+            LMB: Rotate • RMB: Pan • Scroll: Zoom
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <script>
+        // --- SCENE SETUP ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0a0a1a); // Более тёмный фон для неонового эффекта
+        scene.fog = new THREE.Fog(0x0a0a1a, 10, 25);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(8, 7, 8);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.0; // Чуть меньше экспозиции для более глубоких теней
+        renderer.outputEncoding = THREE.sRGBEncoding;
+        document.body.appendChild(renderer.domElement);
+
+        // --- CONTROLS ---
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxPolarAngle = Math.PI / 2 - 0.05;
+        controls.minDistance = 3;
+        controls.maxDistance = 20;
+
+        // --- БАЗОВОЕ ОСВЕЩЕНИЕ (приглушённое, чтобы неон доминировал) ---
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.25);
+        scene.add(ambientLight);
+
+        const hemiLight = new THREE.HemisphereLight(0x87ceeb, 0x8b5a2b, 0.15);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffeedd, 0.3); // Приглушённый основной свет
+        dirLight.position.set(5, 10, 7);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        dirLight.shadow.camera.near = 0.5;
+        dirLight.shadow.camera.far = 50;
+        dirLight.shadow.camera.left = -10;
+        dirLight.shadow.camera.right = 10;
+        dirLight.shadow.camera.top = 10;
+        dirLight.shadow.camera.bottom = -10;
+        dirLight.shadow.bias = -0.0001;
+        dirLight.shadow.normalBias = 0.02;
+        scene.add(dirLight);
+
+        // =====================================================
+        // 🌟 НЕОНОВОЕ ОСВЕЩЕНИЕ
+        // =====================================================
+        
+        const neonLights = []; // Массив для анимации мерцания
+
+        // 1. НЕОНОВАЯ ВЫВЕСКА-МОЛНИЯ на задней стене (розовый/маджента)
+        const neonPinkColor = 0xff1493; // Deep Pink
+        const neonPinkGroup = new THREE.Group();
+        
+        const matNeonPink = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            emissive: neonPinkColor,
+            emissiveIntensity: 2.5,
+            roughness: 0.2,
+            metalness: 0.0
+        });
+
+        // Молния состоит из нескольких сегментов
+        // Сегмент 1: верхний наклон влево
+        const bolt1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.6, 0.08), matNeonPink);
+        bolt1.position.set(0.15, 0.3, 0);
+        bolt1.rotation.z = Math.PI / 6;
+        neonPinkGroup.add(bolt1);
+
+        // Сегмент 2: средний наклон вправо
+        const bolt2 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.6, 0.08), matNeonPink);
+        bolt2.position.set(-0.15, -0.2, 0);
+        bolt2.rotation.z = -Math.PI / 6;
+        neonPinkGroup.add(bolt2);
+
+        // Сегмент 3: нижний наклон влево
+        const bolt3 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.5, 0.08), matNeonPink);
+        bolt3.position.set(0.1, -0.7, 0);
+        bolt3.rotation.z = Math.PI / 6;
+        neonPinkGroup.add(bolt3);
+
+        // Свечение (glow halo) вокруг молнии
+        const matNeonPinkGlow = new THREE.MeshBasicMaterial({
+            color: neonPinkColor,
+            transparent: true,
+            opacity: 0.25
+        });
+        
+        const glow1 = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.7, 0.3), matNeonPinkGlow);
+        glow1.position.copy(bolt1.position);
+        glow1.rotation.copy(bolt1.rotation);
+        neonPinkGroup.add(glow1);
+
+        const glow2 = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.7, 0.3), matNeonPinkGlow);
+        glow2.position.copy(bolt2.position);
+        glow2.rotation.copy(bolt2.rotation);
+        neonPinkGroup.add(glow2);
+
+        const glow3 = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.6, 0.3), matNeonPinkGlow);
+        glow3.position.copy(bolt3.position);
+        glow3.rotation.copy(bolt3.rotation);
+        neonPinkGroup.add(glow3);
+
+        // Позиционируем молнию на задней стене
+        neonPinkGroup.position.set(-1.5, 2.0, -2.4);
+        scene.add(neonPinkGroup);
+
+        // Свет от розового неона
+        const neonPinkLight = new THREE.PointLight(neonPinkColor, 1.5, 6, 2);
+        neonPinkLight.position.set(-1.5, 2.0, -2.0);
+        scene.add(neonPinkLight);
+        neonLights.push({ light: neonPinkLight, baseIntensity: 1.5, material: matNeonPink, baseEmissive: 2.5 });
+
+        // 2. НЕОНОВАЯ ПОЛОСА ПОД КРОВАТЬЮ (фиолетовый)
+        const neonPurpleColor = 0x9d00ff;
+        const matNeonPurple = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            emissive: neonPurpleColor,
+            emissiveIntensity: 2.0,
+            roughness: 0.2
+        });
+
+        const underBedStrip = new THREE.Mesh(
+            new THREE.BoxGeometry(1.8, 0.05, 3.0),
+            matNeonPurple
+        );
+        underBedStrip.position.set(-1.5, 0.05, -1);
+        scene.add(underBedStrip);
+
+        // Свечение под кроватью
+        const matPurpleGlow = new THREE.MeshBasicMaterial({
+            color: neonPurpleColor,
+            transparent: true,
+            opacity: 0.3
+        });
+        const underBedGlow = new THREE.Mesh(
+            new THREE.BoxGeometry(2.0, 0.3, 3.2),
+            matPurpleGlow
+        );
+        underBedGlow.position.set(-1.5, 0.15, -1);
+        scene.add(underBedGlow);
+
+        const neonPurpleLight = new THREE.PointLight(neonPurpleColor, 1.2, 4, 2);
+        neonPurpleLight.position.set(-1.5, 0.2, -1);
+        scene.add(neonPurpleLight);
+        neonLights.push({ light: neonPurpleLight, baseIntensity: 1.2, material: matNeonPurple, baseEmissive: 2.0 });
+
+        // 3. RGB-ПОДСВЕТКА ЗА МОНИТОРОМ (циан)
+        const neonCyanColor = 0x00ffff;
+        const matNeonCyan = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            emissive: neonCyanColor,
+            emissiveIntensity: 2.0,
+            roughness: 0.2
+        });
+
+        // Светящаяся полоса за монитором
+        const monitorBacklight = new THREE.Mesh(
+            new THREE.BoxGeometry(0.7, 0.4, 0.03),
+            matNeonCyan
+        );
+        monitorBacklight.position.set(1.5, 1.0, -2.05);
+        scene.add(monitorBacklight);
+
+        const neonCyanLight = new THREE.PointLight(neonCyanColor, 0.8, 3, 2);
+        neonCyanLight.position.set(1.5, 1.0, -1.9);
+        scene.add(neonCyanLight);
+        neonLights.push({ light: neonCyanLight, baseIntensity: 0.8, material: matNeonCyan, baseEmissive: 2.0 });
+
+        // 4. НЕОНОВАЯ ПОЛОСА ВДОЛЬ ПОТОЛКА (по периметру) — тёплый розово-оранжевый
+        const neonOrangeColor = 0xff6b35;
+        const matNeonOrange = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            emissive: neonOrangeColor,
+            emissiveIntensity: 1.5,
+            roughness: 0.3
+        });
+
+        const h = 3; // высота комнаты
+        const w = 6;
+        const d = 5;
+        const stripThickness = 0.05;
+        const stripHeight = 0.05;
+
+        // Полоса вдоль задней стены под потолком
+        const ceilingStripBack = new THREE.Mesh(
+            new THREE.BoxGeometry(w - 0.2, stripHeight, stripThickness),
+            matNeonOrange
+        );
+        ceilingStripBack.position.set(0, h - 0.15, -d/2 + 0.15);
+        scene.add(ceilingStripBack);
+
+        // Полоса вдоль левой стены
+        const ceilingStripLeft = new THREE.Mesh(
+            new THREE.BoxGeometry(stripThickness, stripHeight, d - 0.2),
+            matNeonOrange
+        );
+        ceilingStripLeft.position.set(-w/2 + 0.15, h - 0.15, 0);
+        scene.add(ceilingStripLeft);
+
+        // Свет от потолочной полосы
+        const neonOrangeLight = new THREE.PointLight(neonOrangeColor, 0.6, 8, 2);
+        neonOrangeLight.position.set(0, h - 0.3, -d/2 + 0.5);
+        scene.add(neonOrangeLight);
+        neonLights.push({ light: neonOrangeLight, baseIntensity: 0.6, material: matNeonOrange, baseEmissive: 1.5 });
+
+        // =====================================================
+
+        // --- PROCEDURAL PINE FLOOR TEXTURE ---
+        function createPineFloorTexture() {
+            const size = 1024;
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#d4a574';
+            ctx.fillRect(0, 0, size, size);
+
+            const boardCount = 8;
+            const boardHeight = size / boardCount;
+
+            for (let i = 0; i < boardCount; i++) {
+                const y = i * boardHeight;
+                
+                const hueShift = (Math.random() - 0.5) * 20;
+                const lightShift = (Math.random() - 0.5) * 15;
+                const baseR = 212 + hueShift + lightShift;
+                const baseG = 165 + hueShift * 0.5 + lightShift;
+                const baseB = 116 + lightShift;
+                
+                ctx.fillStyle = `rgb(${baseR}, ${baseG}, ${baseB})`;
+                ctx.fillRect(0, y, size, boardHeight);
+
+                for (let j = 0; j < 60; j++) {
+                    const grainY = y + Math.random() * boardHeight;
+                    const grainWidth = size;
+                    const grainAlpha = 0.05 + Math.random() * 0.15;
+                    const darker = Math.random() > 0.5;
+                    
+                    ctx.strokeStyle = darker 
+                        ? `rgba(90, 60, 30, ${grainAlpha})` 
+                        : `rgba(240, 200, 150, ${grainAlpha})`;
+                    ctx.lineWidth = 0.5 + Math.random() * 1.5;
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(0, grainY);
+                    
+                    const segments = 20;
+                    for (let s = 1; s <= segments; s++) {
+                        const sx = (s / segments) * grainWidth;
+                        const sy = grainY + (Math.random() - 0.5) * 3;
+                        ctx.lineTo(sx, sy);
+                    }
+                    ctx.stroke();
+                }
+
+                if (Math.random() > 0.6) {
+                    const knotX = Math.random() * size;
+                    const knotY = y + Math.random() * boardHeight;
+                    const knotR = 8 + Math.random() * 15;
+                    
+                    const gradient = ctx.createRadialGradient(knotX, knotY, 0, knotX, knotY, knotR);
+                    gradient.addColorStop(0, 'rgba(70, 40, 20, 0.8)');
+                    gradient.addColorStop(0.5, 'rgba(120, 80, 40, 0.5)');
+                    gradient.addColorStop(1, 'rgba(180, 130, 80, 0)');
+                    
+                    ctx.fillStyle = gradient;
+                    ctx.beginPath();
+                    ctx.ellipse(knotX, knotY, knotR, knotR * 0.6, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    for (let r = 1; r < 4; r++) {
+                        ctx.strokeStyle = `rgba(90, 60, 30, ${0.3 / r})`;
+                        ctx.lineWidth = 0.5;
+                        ctx.beginPath();
+                        ctx.ellipse(knotX, knotY, knotR + r * 4, (knotR + r * 4) * 0.6, 0, 0, Math.PI * 2);
+                        ctx.stroke();
+                    }
+                }
+
+                ctx.fillStyle = 'rgba(40, 25, 15, 0.9)';
+                ctx.fillRect(0, y + boardHeight - 2, size, 2);
+                
+                ctx.fillStyle = 'rgba(255, 230, 190, 0.3)';
+                ctx.fillRect(0, y, size, 1);
+                
+                ctx.fillStyle = 'rgba(50, 30, 15, 0.4)';
+                ctx.fillRect(0, y + boardHeight - 3, size, 1);
+            }
+
+            const imageData = ctx.getImageData(0, 0, size, size);
+            const data = imageData.data;
+            for (let i = 0; i < data.length; i += 4) {
+                const noise = (Math.random() - 0.5) * 15;
+                data[i] = Math.max(0, Math.min(255, data[i] + noise));
+                data[i + 1] = Math.max(0, Math.min(255, data[i + 1] + noise));
+                data[i + 2] = Math.max(0, Math.min(255, data[i + 2] + noise));
+            }
+            ctx.putImageData(imageData, 0, 0);
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.wrapS = THREE.RepeatWrapping;
+            texture.wrapT = THREE.RepeatWrapping;
+            texture.repeat.set(2, 2);
+            texture.anisotropy = 8;
+            return texture;
+        }
+
+        function createPineBumpMap() {
+            const size = 1024;
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#808080';
+            ctx.fillRect(0, 0, size, size);
+
+            const boardCount = 8;
+            const boardHeight = size / boardCount;
+
+            for (let i = 0; i < boardCount; i++) {
+                const y = i * boardHeight;
+                
+                const gradient = ctx.createLinearGradient(0, y, 0, y + boardHeight);
+                gradient.addColorStop(0, '#606060');
+                gradient.addColorStop(0.1, '#909090');
+                gradient.addColorStop(0.5, '#a0a0a0');
+                gradient.addColorStop(0.9, '#909090');
+                gradient.addColorStop(1, '#404040');
+                
+                ctx.fillStyle = gradient;
+                ctx.fillRect(0, y, size, boardHeight);
+
+                for (let j = 0; j < 30; j++) {
+                    const grainY = y + Math.random() * boardHeight;
+                    ctx.strokeStyle = `rgba(${Math.random() > 0.5 ? 180 : 100}, ${Math.random() > 0.5 ? 180 : 100}, ${Math.random() > 0.5 ? 180 : 100}, 0.3)`;
+                    ctx.lineWidth = 0.5;
+                    ctx.beginPath();
+                    ctx.moveTo(0, grainY);
+                    ctx.lineTo(size, grainY + (Math.random() - 0.5) * 2);
+                    ctx.stroke();
+                }
+            }
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.wrapS = THREE.RepeatWrapping;
+            texture.wrapT = THREE.RepeatWrapping;
+            texture.repeat.set(2, 2);
+            return texture;
+        }
+
+        // --- MATERIALS ---
+        
+        // 🎨 СИНИЕ СТЕНЫ — приглушённый подростковый синий
+        const matWall = new THREE.MeshStandardMaterial({ 
+            color: 0x4a6fa5,
+            roughness: 0.85,
+            metalness: 0.0
+        });
+        
+        // Пол из ели
+        const pineTexture = createPineFloorTexture();
+        const pineBump = createPineBumpMap();
+        const matFloor = new THREE.MeshStandardMaterial({ 
+            map: pineTexture,
+            bumpMap: pineBump,
+            bumpScale: 0.03,
+            roughness: 0.7,
+            metalness: 0.0
+        });
+        
+        const matWoodDark = new THREE.MeshStandardMaterial({ color: 0x3d2817 });
+        const matFabricBlue = new THREE.MeshStandardMaterial({ color: 0x4169e1, roughness: 1 });
+        const matFabricRed = new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: 1 });
+        const matMetal = new THREE.MeshStandardMaterial({ color: 0x333333, metalness: 0.5, roughness: 0.2 });
+        const matScreen = new THREE.MeshStandardMaterial({ 
+            color: 0x111111, 
+            emissive: 0x00aaff,
+            emissiveIntensity: 0.5
+        });
+
+        // --- ROOM DIMENSIONS ---
+        const rw = 6;
+        const rd = 5;
+        const rh = 3;
+
+        // --- GEOMETRY HELPERS ---
+        function createBox(w, h, d, mat, x, y, z) {
+            const geo = new THREE.BoxGeometry(w, h, d);
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(x, y + h/2, z);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            return mesh;
+        }
+
+        // --- BUILD ROOM ---
+        
+        const floor = createBox(rw, 0.1, rd, matFloor, 0, 0, 0);
+        scene.add(floor);
+
+        const walls = {};
+
+        walls.back = createBox(rw, rh, 0.1, matWall, 0, 0, -rd/2);
+        scene.add(walls.back);
+
+        walls.front = createBox(rw, rh, 0.1, matWall, 0, 0, rd/2);
+        scene.add(walls.front);
+
+        walls.left = createBox(0.1, rh, rd, matWall, -rw/2, 0, 0);
+        scene.add(walls.left);
+
+        walls.right = createBox(0.1, rh, rd, matWall, rw/2, 0, 0);
+        scene.add(walls.right);
+
+        // --- FURNITURE ---
+
+        // 1. Bed Area
+        const bedGroup = new THREE.Group();
+        bedGroup.add(createBox(2, 0.4, 3.2, matWoodDark, -1.5, 0, -1));
+        bedGroup.add(createBox(1.9, 0.2, 3.1, new THREE.MeshStandardMaterial({color: 0xffffff}), -1.5, 0.4, -1));
+        bedGroup.add(createBox(1.95, 0.22, 2, matFabricBlue, -1.5, 0.5, -0.5));
+        bedGroup.add(createBox(0.8, 0.15, 0.5, new THREE.MeshStandardMaterial({color: 0xeeeeee}), -1.5, 0.65, -2.2));
+        bedGroup.add(createBox(2.1, 1.2, 0.1, matWoodDark, -1.5, 0, -2.55));
+        scene.add(bedGroup);
+
+        // 2. Desk & PC Setup
+        const deskGroup = new THREE.Group();
+        deskGroup.add(createBox(1.6, 0.05, 0.8, matWoodDark, 1.5, 0.75, -2));
+        [[0.9, -1.7], [2.1, -1.7], [0.9, -2.3], [2.1, -2.3]].forEach(pos => {
+            deskGroup.add(createBox(0.05, 0.75, 0.05, matMetal, pos[0], 0, pos[1]));
+        });
+        deskGroup.add(createBox(0.4, 0.5, 0.7, matWoodDark, 1.1, 0, -2));
+        scene.add(deskGroup);
+
+        const monitorStand = createBox(0.1, 0.1, 0.1, matMetal, 1.5, 0.8, -2);
+        const monitorScreen = createBox(0.6, 0.35, 0.02, matScreen, 1.5, 1.0, -2);
+        scene.add(monitorStand);
+        scene.add(monitorScreen);
+        
+        scene.add(createBox(0.4, 0.02, 0.15, matMetal, 1.5, 0.78, -1.7));
+
+        const chairSeat = createBox(0.5, 0.05, 0.5, matFabricRed, 1.5, 0.45, -1.2);
+        const chairBack = createBox(0.5, 0.5, 0.05, matFabricRed, 1.5, 0.7, -1.45);
+        const chairLeg = createBox(0.05, 0.45, 0.05, matMetal, 1.5, 0, -1.2);
+        scene.add(chairSeat);
+        scene.add(chairBack);
+        scene.add(chairLeg);
+
+        // 3. Wardrobe
+        scene.add(createBox(1.2, 2.2, 0.6, matWoodDark, 2.3, 0, 0.5));
+        scene.add(createBox(0.02, 2, 0.55, new THREE.MeshStandardMaterial({color: 0x2a1b0e}), 1.75, 0.1, 0.5));
+        scene.add(createBox(0.02, 2, 0.55, new THREE.MeshStandardMaterial({color: 0x2a1b0e}), 2.85, 0.1, 0.5));
+
+        // 4. Shelf with Books
+        scene.add(createBox(1.5, 0.05, 0.3, matWoodDark, -1.5, 1.5, 2.3));
+        for(let i=0; i<6; i++) {
+            const colors = [0xff0000, 0x00ff00, 0x0000ff, 0xffff00, 0xff00ff];
+            const bookH = 0.2 + Math.random() * 0.1;
+            scene.add(createBox(0.15, bookH, 0.2, new THREE.MeshStandardMaterial({color: colors[i%5]}), -2.1 + (i*0.2), 1.55, 2.3));
+        }
+
+        // 5. Decor
+        scene.add(createBox(2.5, 0.02, 2, new THREE.MeshStandardMaterial({color: 0x553311}), 0, 0, 0.5));
+        scene.add(createBox(0.8, 1, 0.01, new THREE.MeshStandardMaterial({color: 0xff6347}), -1.5, 1.5, 2.48));
+        scene.add(createBox(0.3, 0.4, 0.05, new THREE.MeshStandardMaterial({color: 0x8b4513}), 0.5, 1.5, 2.48));
+        scene.add(createBox(0.08, 0.6, 0.03, new THREE.MeshStandardMaterial({color: 0x654321}), 0.5, 2, 2.48));
+
+        scene.add(createBox(1.5, 1.2, 0.02, new THREE.MeshStandardMaterial({color: 0xffffff}), 0, 1.8, -2.48));
+        scene.add(createBox(1.3, 1, 0.01, new THREE.MeshStandardMaterial({color: 0x87ceeb, transparent:true, opacity:0.7}), 0, 1.8, -2.45));
+
+        scene.add(createBox(0.3, 0.3, 0.3, new THREE.MeshStandardMaterial({color: 0x8b4513}), 2.5, 0, 2));
+        scene.add(createBox(0.4, 0.5, 0.4, new THREE.MeshStandardMaterial({color: 0x228b22}), 2.5, 0.3, 2));
+
+        // --- UI LOGIC ---
+        
+        function bindToggle(id, object) {
+            document.getElementById(id).addEventListener('change', (e) => {
+                object.visible = e.target.checked;
+            });
+        }
+
+        bindToggle('toggle-front', walls.front);
+        bindToggle('toggle-back', walls.back);
+        bindToggle('toggle-left', walls.left);
+        bindToggle('toggle-right', walls.right);
+        bindToggle('toggle-floor', floor);
+
+        document.getElementById('btn-reset').addEventListener('click', () => {
+            camera.position.set(8, 7, 8);
+            controls.target.set(0, 1, 0);
+            controls.update();
+        });
+
+        // --- ANIMATION LOOP ---
+        const clock = new THREE.Clock();
+        
+        function animate() {
+            requestAnimationFrame(animate);
+            const t = clock.getElapsedTime();
+            
+            // 🌟 Мерцание неона (лёгкое, для реалистичности)
+            neonLights.forEach((neon, idx) => {
+                // Разные фазы мерцания для каждого источника
+                const flicker = 1 + Math.sin(t * 3 + idx * 1.5) * 0.05 
+                                  + Math.sin(t * 7 + idx * 2.3) * 0.03;
+                neon.light.intensity = neon.baseIntensity * flicker;
+                neon.material.emissiveIntensity = neon.baseEmissive * flicker;
+            });
+            
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        animate();
+    </script>
+</body>
+</html>
